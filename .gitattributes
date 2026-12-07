@@ -1,2 +1,5 @@
 # Shell scripts must keep LF endings to run on Linux
 *.sh text eol=lf
+
+# ROM images and RS232 message files are raw bytes: never convert line endings
+*.bin binary
