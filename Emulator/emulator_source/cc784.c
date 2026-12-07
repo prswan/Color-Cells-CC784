@@ -6,8 +6,11 @@
  * I/O    : 40-7F OUT column data byte  (A0-A2 = row bit select, A3 = colour pass, A5 = buzzer)
  *          80-BF OUT latch shifted column chain to LED drivers
  *          C0-FF IN  b0 keypad data / RS232 detect, b1 b2 enables, b3 RXD
- * Column bytes with bit7 = 0 shift one LED column: bit[row] of the byte, coloured by the
- * current foreground (bit set) or background (bit clear) colour for the current pass.
+ * Panel: 7 rows x 84 single-colour LEDs, red and green alternating (column 0 = red).
+ * Column bytes with bit7 = 0 shift one LED column: bit[row] of the byte, lit when the
+ * current colour code enables that column's colour (red or green) in the current pass.
+ * Yellow/orange/lime come from the eye mixing neighbouring red and green LEDs (spatial)
+ * and from the 1-tick / 2-tick colour passes (temporal: 1/3, 2/3, full brightness).
  * Bytes with bit7 = 1 are colour codes (and shift one blank spacer column):
  * 100F RRGG : RR/GG = red/green enable for pass 48h (high bit) and pass 40h (low bit),
  * F = flash attribute, blanked while latch bit 7 (toggled every 13 frames) is set.  Firmware sends pass 40h (lit 1 tick) then 48h (lit 2 ticks).
@@ -25,8 +28,10 @@ static void cc_flush(cc784 *m) {
   int blank = m->latch & 0x80;              /* flash phase: hide columns with flash attribute */
   for (int x = 0; x < CC_COLS; x++) {
     if (blank && m->out_f[x]) continue;
-    if (m->out_r[x]) m->acc_r[row][x] += dt;
-    if (m->out_g[x]) m->acc_g[row][x] += dt;
+    /* each column is ONE single-colour LED: even columns red, odd columns green
+       (red at the left edge); only that colour's enable can light it */
+    if (CC_COL_IS_RED(x)) { if (m->out_r[x]) m->acc_r[row][x] += dt; }
+    else                  { if (m->out_g[x]) m->acc_g[row][x] += dt; }
   }
 }
 

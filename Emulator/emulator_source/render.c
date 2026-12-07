@@ -56,10 +56,15 @@ void render_sign(uint32_t *buf, const float r[CC_ROWS][CC_COLS], const float g[C
   render_text(buf, PANEL_X, PANEL_Y + CC_ROWS * PITCH + 16, 2, "CC784", 0x6E6E73);
   if (beep) render_text(buf, PANEL_X + 90, PANEL_Y + CC_ROWS * PITCH + 16, 2, "BEEP", 0xD0A020);
 
+  /* One single-colour LED per column: red and green alternate (CC_COL_IS_RED).
+     Lit colour and the faint unlit die follow the LED's own colour, as on the real panel. */
   const float rad = 5.2f, halo = 9.5f;
   for (int y = 0; y < CC_ROWS; y++)
     for (int x = 0; x < CC_COLS; x++) {
-      float lr = r[y][x], lg = g[y][x];
+      int red = CC_COL_IS_RED(x);
+      float b = red ? r[y][x] : g[y][x];
+      float lr = red ? 255.0f : 70.0f, lg = red ? 40.0f : 255.0f, lb = red ? 30.0f : 90.0f;   /* lit colour */
+      float ur = red ? 58.0f : 14.0f, ug = red ? 12.0f : 46.0f, ub = red ? 10.0f : 24.0f;     /* unlit die */
       float cxf = PANEL_X + x * PITCH + PITCH * 0.5f, cyf = PANEL_Y + y * PITCH + PITCH * 0.5f;
       for (int py = (int)(cyf - halo); py <= (int)(cyf + halo); py++)
         for (int px = (int)(cxf - halo); px <= (int)(cxf + halo); px++) {
@@ -69,11 +74,9 @@ void render_sign(uint32_t *buf, const float r[CC_ROWS][CC_COLS], const float g[C
           if (d <= rad) core = (d > rad - 1.0f) ? (rad - d) : 1.0f;
           else if (d < halo) { float t = 1.0f - (d - rad) / (halo - rad); glow = 0.28f * t * t; }
           else continue;
-          float lit = core + glow;
-          float rr = lit * (lr * 255.0f + lg * 110.0f);
-          float gg = lit * (lr * 40.0f + lg * 255.0f);
-          float bb = lit * (lr * 20.0f + lg * 40.0f);
-          if (core > 0 && lr < 0.02f && lg < 0.02f) { rr += core * 46.0f; gg += core * 20.0f; bb += core * 14.0f; }
+          float lit = (core + glow) * b;
+          float rr = lit * lr, gg = lit * lg, bb = lit * lb;
+          if (core > 0 && b < 0.02f) { rr += core * ur; gg += core * ug; bb += core * ub; }
           uint32_t o = buf[py * RENDER_W + px];
           float nr = ((o >> 16) & 255) + rr, ng = ((o >> 8) & 255) + gg, nb = (o & 255) + bb;
           if (nr > 255) nr = 255; if (ng > 255) ng = 255; if (nb > 255) nb = 255;

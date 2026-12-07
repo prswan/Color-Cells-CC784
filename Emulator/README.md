@@ -1,6 +1,6 @@
 # ColorCells CC784 emulation: standalone Windows emulator
 
-This package emulates the CC784 main board: Z80, 27128 EPROM, battery-backed 6116 RAM, 8000h row latch, column serial chain, 1300 Hz tick, 60 Hz NMI, and the bit-banged 300 baud serial port. The emulated board runs an unmodified CC784 EPROM image and draws the 84 × 7 bicolour LED panel to look like the real sign (round red/green dies on a black panel, "COLOR CELLS" badge).
+This package emulates the CC784 main board: Z80, 27128 EPROM, battery-backed 6116 RAM, 8000h row latch, column serial chain, 1300 Hz tick, 60 Hz NMI, and the bit-banged 300 baud serial port. The emulated board runs an unmodified CC784 EPROM image and draws the LED panel to look like the real sign: 7 rows of 84 single-colour LEDs, red and green alternating, on a black panel with the "COLOR CELLS" badge.
 
 ## Contents
 
@@ -73,9 +73,24 @@ The Z80 core is superzazu/z80 (MIT licence, see `LICENSE.z80`), changed only to 
 
 ## Hardware model (from ROM disassembly)
 
+### The panel
+
+The display is not made of bicolour LEDs. Each of the 7 rows has 84 single-colour LEDs, alternating red and green and starting with red at the left edge: 42 red and 42 green per row. Each of the firmware's 84 columns is therefore one LED of a fixed colour, not a red/green pair. The front photo and the demo video confirm this:
+
+- In red text, only the red LEDs in the letters light; the green LEDs between them stay dark.
+- In green text, only the green LEDs light.
+- In yellow, orange and lime text, both colours light across the letters. The camera records the green LEDs as yellow-white because they overexpose.
+
+### How the eye mixes the colours
+
+1. **Spatial mixing:** a red LED and the green LED next to it are one pitch apart. At normal viewing distance the eye cannot separate them and sees yellow. Single-colour text pays for this: it uses only every other column, so red or green text has half the horizontal resolution of mixed-colour text.
+2. **Temporal mixing:** each row is scanned in two passes, one lasting 1 tick and the other 2 ticks. Each colour code switches the red and green LEDs on for one pass, the other, or both, which gives 1/3, 2/3 or full brightness. At about 62 frames a second, persistence of vision blends this into a steady colour.
+
+### Firmware details
+
 - **Interrupts:** IM 1 tick at 1300 Hz. This comes from the 300 baud soft UART, which uses 4/4/5 ticks per bit. NMI runs at 60 Hz; the firmware counts 60 per second for its clock.
 - **Display scan:** each row takes three ticks. The ISR shifts 86 bytes into the chain using `OUT (40h|row)`, strobes `OUT (80h)`, and sets the row code in the 8000h latch. It then repeats the row with `OUT (48h|row)`.
-- **Colours:** bytes with bit 7 set are colour codes `100F RRGG`, and each one shifts a blank spacer column. Pass 40h is lit for one tick and pass 48h for two, which gives the mixed colours:
+- **Colours:** bytes with bit 7 set are colour codes `100F RRGG`, and each one shifts a blank spacer column. RR enables the red LEDs and GG the green LEDs; the high bit of each pair is pass 48h (lit 2 ticks) and the low bit pass 40h (lit 1 tick). Orange is full red with 1/3 green; lime is 1/3 red with full green:
 
 | Code | Colour |
 |---|---|
@@ -87,7 +102,7 @@ The Z80 core is superzazu/z80 (MIT licence, see `LICENSE.z80`), changed only to 
 
 - **Flash:** bit 4 marks flashing text. It is blanked while 8000h latch bit 7 is set (the firmware toggles that bit every 13 frames).
 - **Buzzer:** A5 in the display write's port address.
-- **Brightness:** LED brightness is the true time-average of row and pass on-time, so colour mixing, dimming and flash come from the firmware itself.
+- **Brightness:** the emulator integrates each LED's real on-time across rows and passes, so the temporal mixing, dimming and flash come from the firmware itself. It draws each column as one LED of its own colour (even columns red, odd columns green), and leaves the spatial mixing to your eyes, as on the real sign.
 
 ## Known gaps
 

@@ -7,6 +7,7 @@
 #define CC_COLS 84
 #define CC_ROWS 7
 #define CC_CHAIN 84            /* visible shift-chain length */
+#define CC_COL_IS_RED(x) (((x) & 1) == 0)   /* LEDs alternate red, green, red... from the left */
 
 typedef struct cc784 {
   z80 cpu;
@@ -37,7 +38,7 @@ typedef struct cc784 {
 
 void cc784_init(cc784 *m, const uint8_t *rom, uint32_t romlen);
 void cc784_run_cycles(cc784 *m, uint32_t cycles);
-/* average brightness since last call, 0..1 per LED colour; resets accumulators */
+/* average brightness since last call, 0..1; r[][] is only non-zero on red columns, g[][] on green */
 void cc784_take_frame(cc784 *m, float r[CC_ROWS][CC_COLS], float g[CC_ROWS][CC_COLS]);
 void cc784_send_serial(cc784 *m, const uint8_t *data, uint32_t len);
 void cc784_set_serial_sense(cc784 *m, int normal);
