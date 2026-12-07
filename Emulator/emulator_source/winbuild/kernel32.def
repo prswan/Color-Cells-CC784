@@ -1,0 +1,15 @@
+LIBRARY kernel32.dll
+EXPORTS
+GetModuleHandleA
+ExitProcess
+GetCommandLineA
+GetModuleFileNameA
+CreateFileA
+ReadFile
+WriteFile
+CloseHandle
+QueryPerformanceCounter
+QueryPerformanceFrequency
+Sleep
+Beep
+CreateThread
